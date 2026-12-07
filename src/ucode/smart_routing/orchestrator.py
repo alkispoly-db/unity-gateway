@@ -193,6 +193,19 @@ def _codex_owner_contract(workflow: str) -> str:
     )
 
 
+# Claude Code replaces a hook's additionalContext over this many characters with a file
+# pointer and a 2,000-character preview, so the model never sees the rest.
+CLAUDE_ADDITIONAL_CONTEXT_LIMIT = 10_000
+
+
+def _without_frontmatter(text: str) -> str:
+    """The skill body without its YAML frontmatter, which carries nothing the model acts on."""
+    if not text.startswith("---\n"):
+        return text
+    end = text.find("\n---\n", 4)
+    return text if end == -1 else text[end + 5 :].lstrip("\n")
+
+
 def active_context(agent: str, *, role_plugin: str | None = None, note: str = "") -> str | None:
     from ucode.smart_routing.v2 import CLAUDE_ROUTING_PLUGIN_NAME
 
@@ -205,6 +218,8 @@ def active_context(agent: str, *, role_plugin: str | None = None, note: str = ""
         # An unreadable skill or corrupt owner-contract markers never activate a
         # half-trusted workflow.
         return None
+    if agent == AGENT_CLAUDE:
+        workflow = _without_frontmatter(workflow)
     if role_plugin:
         workflow = workflow.replace(f"{CLAUDE_ROUTING_PLUGIN_NAME}:", f"{role_plugin}:")
     guidance = f"{CLAUDE_AGENT_DESCRIPTION}\n\n" if agent == AGENT_CLAUDE else ""
